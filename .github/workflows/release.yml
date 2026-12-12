@@ -1,10 +1,23 @@
 name: Build & Release Firmware
 
 on:
-  push:
-    tags:
-      - 'v*'
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag name (e.g. v1.0.0)'
+        required: true
+        type: string
+        default: 'v1.0.0'
+      publish_release:
+        description: 'Publish GitHub Release and upload firmware binaries'
+        required: false
+        type: boolean
+        default: true
+      prerelease:
+        description: 'Mark release as pre-release'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -24,12 +37,13 @@ jobs:
 
       - name: Build and package merged firmware
         shell: bash
+        env:
+          TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           source /opt/esp/idf/export.sh
 
-          TAG="${GITHUB_REF_NAME}"
           idf.py set-target esp32s3
           idf.py build
 
@@ -59,7 +73,7 @@ jobs:
   release:
     name: Publish GitHub Release
     needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: ${{ inputs.publish_release }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -71,12 +85,13 @@ jobs:
           name: esp32s3-wch-linke-firmware
           path: dist
 
-      - name: Create GitHub Release
+      - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+          PRERELEASE: ${{ inputs.prerelease }}
         run: |
           set -euo pipefail
-          TAG="${GITHUB_REF_NAME}"
           cat > release_notes.md <<EOF
           ## ESP32-S3 WCH-LinkE Emulator ${TAG}
 
@@ -106,7 +121,19 @@ jobs:
           RVSWD component derived from [Nicolai-Electronics/esp32-component-rvswd](https://github.com/Nicolai-Electronics/esp32-component-rvswd) (MIT License).
           EOF
 
-          gh release create "${TAG}" dist/* \
-            --repo "${GITHUB_REPOSITORY}" \
-            --title "ESP32-S3 WCH-LinkE ${TAG}" \
-            --notes-file release_notes.md
+          EXTRA_ARGS=()
+          if [ "${PRERELEASE}" = "true" ]; then
+            EXTRA_ARGS+=(--prerelease)
+          fi
+
+          if gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" dist/* --repo "${GITHUB_REPOSITORY}" --clobber
+            gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" --notes-file release_notes.md "${EXTRA_ARGS[@]}"
+          else
+            gh release create "${TAG}" dist/* \
+              --repo "${GITHUB_REPOSITORY}" \
+              --target "${GITHUB_SHA}" \
+              --title "ESP32-S3 WCH-LinkE ${TAG}" \
+              --notes-file release_notes.md \
+              "${EXTRA_ARGS[@]}"
+          fi

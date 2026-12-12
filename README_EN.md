@@ -174,7 +174,7 @@ minichlink -w firmware.bin flash -b
 
 ```text
 esp32s3-wch-linke/
-├── .github/workflows/release.yml    # Automated ESP-IDF v5.5.2 build & GitHub Release workflow
+├── .github/workflows/release.yml    # Manual-trigger ESP-IDF v5.5.2 build & GitHub Release workflow
 ├── CMakeLists.txt
 ├── LICENSE                          # MIT License (including Nicolai Electronics attribution)
 ├── README.md                        # Chinese README

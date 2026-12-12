@@ -82,7 +82,7 @@
 
 ```text
 esp32s3-wch-linke/
-├── .github/workflows/release.yml    # GitHub Actions 自动编译与 Release 发布工作流
+├── .github/workflows/release.yml    # GitHub Actions 手动触发编译与 Release 发布工作流
 ├── CMakeLists.txt
 ├── LICENSE                          # MIT License（含 esp32-component-rvswd 版权归属）
 ├── README.md                        # 中文说明
