@@ -1,0 +1,13 @@
+idf_component_register(
+    SRCS
+        "src/rvswd.c"
+        "src/rvswd_ch32v20x.c"
+    INCLUDE_DIRS
+        "include"
+    REQUIRES
+        "esp_driver_gpio"
+        "esp_hw_support"
+        "esp_rom"
+        "freertos"
+        "log"
+)

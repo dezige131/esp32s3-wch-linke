@@ -1,0 +1,65 @@
+menu "ESP32-S3 WCH-LinkE Configuration"
+
+    config WCHLINK_GPIO_SWDIO
+        int "RVSWD SWDIO GPIO (connect to target PA13 / SWDIO)"
+        default 4
+        range 0 48
+        help
+            ESP32-S3 GPIO connected to the target CH32 SWDIO (PA13) pin.
+            Avoid USB (GPIO19/20), flash/PSRAM pins, and strapping pins.
+
+    config WCHLINK_GPIO_SWCLK
+        int "RVSWD SWCLK GPIO (connect to target PA14 / SWCLK)"
+        default 5
+        range 0 48
+        help
+            ESP32-S3 GPIO connected to the target CH32 SWCLK (PA14) pin.
+
+    config WCHLINK_GPIO_NRST
+        int "Target NRST GPIO (-1 to disable)"
+        default 6
+        range -1 48
+        help
+            Optional GPIO connected to target NRST for hardware reset and
+            connect-under-reset recovery. Set to -1 for packages without NRST
+            (such as CH32V203F8U6 QFN20).
+
+    config WCHLINK_UART_BRIDGE_ENABLE
+        bool "Enable USB CDC <-> Target UART1 bridge (MI_01)"
+        default y
+        help
+            Expose a USB CDC-ACM virtual COM port (MI_01) bridged to UART1,
+            automatically switching to WCH SDI Print when enabled by the host.
+
+    config WCHLINK_GPIO_UART_TX
+        int "Target UART TX GPIO (ESP32-S3 TX -> target RX)"
+        depends on WCHLINK_UART_BRIDGE_ENABLE
+        default 17
+        range 0 48
+        help
+            ESP32-S3 UART1 TX pin connected to the target USART RX (e.g. PA10).
+
+    config WCHLINK_GPIO_UART_RX
+        int "Target UART RX GPIO (ESP32-S3 RX <- target TX)"
+        depends on WCHLINK_UART_BRIDGE_ENABLE
+        default 18
+        range 0 48
+        help
+            ESP32-S3 UART1 RX pin connected to the target USART TX (e.g. PA9).
+
+    config WCHLINK_GPIO_LED
+        int "Status LED GPIO (-1 to disable)"
+        default -1
+        range -1 48
+        help
+            Optional GPIO for a power/status indicator LED. Set to -1 to disable.
+
+    config WCHLINK_DIAG_ENABLE
+        bool "Enable internal diagnostic log ring buffer & vendor probes (0xFD/0xFE)"
+        default n
+        help
+            When enabled, tees ESP_LOG output into a 4 KB RAM ring buffer
+            readable via vendor commands 0xFD/0xFE on EP 0x01 or sending '?' on
+            the CDC COM port. Leave disabled for clean production builds.
+
+endmenu
