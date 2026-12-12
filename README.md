@@ -1,8 +1,11 @@
 # ESP32-S3 WCH-LinkE Emulator
 
+**中文** | [English](README_EN.md)
+
 > 将 **ESP32-S3** 通过原生 USB-OTG 模拟为 **WCH-LinkE（RISC-V 模式，`VID:PID = 1A86:8010`）**，通过 2 线 **RVSWD** 协议烧录与在线调试 **CH32V203F8U6**（兼容 CH32V20x / CH32V30x 系列），同时内置 USB CDC 虚拟串口（支持 UART 透传与 WCH SDI Print）。
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/dezige131/esp32s3-wch-linke)](https://github.com/dezige131/esp32s3-wch-linke/releases)
 [![ESP-IDF](https://img.shields.io/badge/ESP--IDF-%3E%3D5.3-brightgreen.svg)](https://github.com/espressif/esp-idf)
 [![Target](https://img.shields.io/badge/Target-ESP32--S3-orange.svg)](#已验证硬件环境)
 
@@ -79,9 +82,11 @@
 
 ```text
 esp32s3-wch-linke/
+├── .github/workflows/release.yml    # GitHub Actions 自动编译与 Release 发布工作流
 ├── CMakeLists.txt
 ├── LICENSE                          # MIT License（含 esp32-component-rvswd 版权归属）
-├── README.md
+├── README.md                        # 中文说明
+├── README_EN.md                     # 英文说明
 ├── sdkconfig.defaults               # ESP32-S3 推荐默认配置（Slave USB / 1000Hz Tick / 仅 UART0 日志）
 ├── docs/
 │   └── ARCHITECTURE.md              # 架构设计、USB 端点分配、52-bit RVSWD 时序与踩坑记录
@@ -107,7 +112,19 @@ esp32s3-wch-linke/
 
 ---
 
-## 编译与烧录到 ESP32-S3
+## 直接烧录预编译固件（免编译）
+
+如果直接使用默认引脚分配（`SWDIO=GPIO4`、`SWCLK=GPIO5`、`NRST=GPIO6`、`UART TX=GPIO17`、`UART RX=GPIO18`），无需搭建 ESP-IDF 环境，直接从 **[GitHub Releases](https://github.com/dezige131/esp32s3-wch-linke/releases)** 下载合并固件 `esp32s3-wch-linke-v1.0.0-merged.bin`，刷写到 `0x0` 地址即可：
+
+```bash
+esptool.py --chip esp32s3 -p <PORT> -b 460800 write_flash 0x0 esp32s3-wch-linke-v1.0.0-merged.bin
+```
+
+也可使用乐鑫官方 **Flash Download Tool** 或网页版 **ESP Web Flasher** 将合并固件烧录至 `0x0`。
+
+---
+
+## 从源码编译与烧录到 ESP32-S3
 
 ### 环境要求
 

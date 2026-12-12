@@ -1,0 +1,112 @@
+name: Build & Release Firmware
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build ESP32-S3 Firmware
+    runs-on: ubuntu-latest
+    container:
+      image: espressif/idf:v5.5.2
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Build and package merged firmware
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          source /opt/esp/idf/export.sh
+
+          TAG="${GITHUB_REF_NAME}"
+          idf.py set-target esp32s3
+          idf.py build
+
+          mkdir -p dist
+          python -m esptool --chip esp32s3 merge_bin \
+            -o "dist/esp32s3-wch-linke-${TAG}-merged.bin" \
+            --flash_mode dio --flash_freq 80m --flash_size 2MB \
+            0x0 build/bootloader/bootloader.bin \
+            0x8000 build/partition_table/partition-table.bin \
+            0x10000 build/esp32s3_wch_link.bin
+
+          (cd build && python -m zipfile -c "../dist/esp32s3-wch-linke-${TAG}-bins.zip" \
+            bootloader/bootloader.bin \
+            partition_table/partition-table.bin \
+            esp32s3_wch_link.bin \
+            flash_args)
+
+          (cd dist && sha256sum "esp32s3-wch-linke-${TAG}-merged.bin" "esp32s3-wch-linke-${TAG}-bins.zip" > SHA256SUMS.txt)
+          ls -lh dist/
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: esp32s3-wch-linke-firmware
+          path: dist/*
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: esp32s3-wch-linke-firmware
+          path: dist
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          cat > release_notes.md <<EOF
+          ## ESP32-S3 WCH-LinkE Emulator ${TAG}
+
+          Prebuilt ESP32-S3 firmware (built with ESP-IDF v5.5.2, default pinout, \`CONFIG_WCHLINK_DIAG_ENABLE=n\`).
+
+          ### Default Pinout / 默认引脚
+          | ESP32-S3 GPIO | Signal | CH32 Target |
+          | :--- | :--- | :--- |
+          | \`GPIO4\` | \`SWDIO\` | \`PA13\` |
+          | \`GPIO5\` | \`SWCLK\` | \`PA14\` |
+          | \`GPIO6\` | \`NRST\` (optional) | \`NRST\` (leave floating for CH32V203F8U6 QFN20) |
+          | \`GPIO17\` | \`UART1 TX\` (optional) | \`PA10\` (Target RX) |
+          | \`GPIO18\` | \`UART1 RX\` (optional) | \`PA9\` (Target TX) |
+          | \`GPIO19 / GPIO20\` | Native USB-OTG | Host PC |
+
+          ### Quick Flash (Single Merged Binary) / 一键烧录合并固件
+          \`\`\`bash
+          esptool.py --chip esp32s3 -p <PORT> -b 460800 write_flash 0x0 esp32s3-wch-linke-${TAG}-merged.bin
+          \`\`\`
+
+          ### Assets
+          - \`esp32s3-wch-linke-${TAG}-merged.bin\` — Single merged image flashable to \`0x0\` (includes bootloader, partition table, and app).
+          - \`esp32s3-wch-linke-${TAG}-bins.zip\` — Individual \`bootloader.bin\`, \`partition-table.bin\`, \`esp32s3_wch_link.bin\`, and \`flash_args\`.
+          - \`SHA256SUMS.txt\` — SHA-256 checksums.
+
+          ### Acknowledgements
+          RVSWD component derived from [Nicolai-Electronics/esp32-component-rvswd](https://github.com/Nicolai-Electronics/esp32-component-rvswd) (MIT License).
+          EOF
+
+          gh release create "${TAG}" dist/* \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "ESP32-S3 WCH-LinkE ${TAG}" \
+            --notes-file release_notes.md
